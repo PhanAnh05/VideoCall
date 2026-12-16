@@ -150,11 +150,13 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
     _subs.add(
       widget.signalingService.iceCandidateStream.listen((event) {
         if (_callClosed || event.from != widget.peerName) return;
-        _webRtcService.addRemoteIceCandidate(
-          candidate: event.candidate,
-          sdpMid: event.sdpMid,
-          sdpMLineIndex: event.sdpMLineIndex,
-        );
+        _webRtcService
+            .addRemoteIceCandidate(
+              candidate: event.candidate,
+              sdpMid: event.sdpMid,
+              sdpMLineIndex: event.sdpMLineIndex,
+            )
+            .catchError((_) {});
       }),
     );
 
@@ -162,6 +164,13 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       widget.signalingService.callEndedStream.listen((event) {
         if (_callClosed || event.from != widget.peerName) return;
         _closeCall(notifyPeer: false, toastMessage: event.reason);
+      }),
+    );
+
+    _subs.add(
+      widget.signalingService.errorStream.listen((errText) {
+        if (_callClosed) return;
+        _closeCall(notifyPeer: false, toastMessage: errText);
       }),
     );
 
@@ -180,6 +189,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       _deadline?.cancel();
       _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || _callClosed) return;
+        if (!_webRtcService.isConnected) return;
         setState(() {
           _elapsedSeconds++;
           _statusText = 'Đang gọi • ${_formatDuration(_elapsedSeconds)}';
@@ -187,6 +197,14 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       });
       setState(() {
         _statusText = 'Đang gọi • 00:00';
+      });
+    } else if (_webRtcService.iceDisconnected && _durationTimer != null) {
+      setState(() {
+        _statusText = 'Đang kết nối lại...';
+      });
+    } else if (_webRtcService.isConnected && _durationTimer != null) {
+      setState(() {
+        _statusText = 'Đang gọi • ${_formatDuration(_elapsedSeconds)}';
       });
     } else {
       setState(() {});
@@ -302,12 +320,20 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
                     color: const Color(0xFF1E293B),
-                    child: RTCVideoView(
-                      _webRtcService.localRenderer,
-                      mirror: true,
-                      objectFit:
-                          RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-                    ),
+                    child: _webRtcService.camEnabled
+                        ? RTCVideoView(
+                            _webRtcService.localRenderer,
+                            mirror: _webRtcService.isFrontCamera,
+                            objectFit:
+                                RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                          )
+                        : const Center(
+                            child: Icon(
+                              Icons.videocam_off_rounded,
+                              color: Color(0xFF94A3B8),
+                              size: 32,
+                            ),
+                          ),
                   ),
                 ),
               ),

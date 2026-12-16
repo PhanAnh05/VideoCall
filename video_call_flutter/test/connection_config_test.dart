@@ -49,4 +49,17 @@ void main() {
     expect(config.headers, isEmpty);
     expect(await config.iceServers(), defaultIceServers);
   });
+
+  test('Public Render HTTPS server maps to WSS and public ICE route', () {
+    final config = ConnectionConfig('https://videocall-server.onrender.com', '');
+    expect(
+      config.socket.toString(),
+      'wss://videocall-server.onrender.com/ws/signaling',
+    );
+    expect(
+      config.iceUri.toString(),
+      'https://videocall-server.onrender.com/api/ice',
+    );
+    expect(config.headers, isEmpty);
+  });
 }

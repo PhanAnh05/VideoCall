@@ -198,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 10),
                           const Text(
-                            'Khác mạng: hai máy dùng cùng địa chỉ HTTPS và mã truy cập. Cùng Wi-Fi: nhập IP máy tính kèm :8080 và để trống mã.',
+                            'Máy chủ online (Render): nhập địa chỉ HTTPS (để trống mã nếu mở công khai). Cùng Wi-Fi: nhập IP máy tính kèm :8080 và để trống mã.',
                             style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFF64748B),
@@ -238,6 +238,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                   ),
                           ),
+                          if (_isConnecting) ...[
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Đang kết nối... (máy chủ online miễn phí có thể mất 30–50 giây để khởi động)',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

@@ -91,7 +91,7 @@ class SignalingService {
       ws = await WebSocket.connect(
         config.socket.toString(),
         headers: config.headers,
-      ).timeout(const Duration(seconds: 15));
+      ).timeout(const Duration(seconds: 60));
     } catch (_) {
       throw Exception(
         'Không thể kết nối. Kiểm tra địa chỉ, mã truy cập và mạng.',

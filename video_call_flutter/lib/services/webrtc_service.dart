@@ -19,7 +19,11 @@ class WebRtcService extends ChangeNotifier {
   bool _remoteVideoReady = false;
   bool _isConnected = false;
   bool _failed = false;
+  bool _isFrontCamera = true;
+  bool _iceDisconnected = false;
   bool get failed => _failed;
+  bool get isFrontCamera => _isFrontCamera;
+  bool get iceDisconnected => _iceDisconnected;
 
   bool get micEnabled => _micEnabled;
   bool get camEnabled => _camEnabled;
@@ -94,11 +98,17 @@ class WebRtcService extends ChangeNotifier {
           state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
         _isConnected = true;
         _failed = false;
+        _iceDisconnected = false;
         _safeNotify();
-      } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed ||
-          state == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+      } else if (state == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
         _isConnected = false;
-        _failed = state == RTCIceConnectionState.RTCIceConnectionStateFailed;
+        _failed = false;
+        _iceDisconnected = true;
+        _safeNotify();
+      } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+        _isConnected = false;
+        _failed = true;
+        _iceDisconnected = false;
         _safeNotify();
       }
     };
@@ -108,6 +118,7 @@ class WebRtcService extends ChangeNotifier {
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
         _isConnected = true;
         _failed = false;
+        _iceDisconnected = false;
         _safeNotify();
       }
     };
@@ -258,7 +269,11 @@ class WebRtcService extends ChangeNotifier {
     final videoTracks =
         _localStream?.getVideoTracks() ?? const <MediaStreamTrack>[];
     if (videoTracks.isEmpty) return;
-    await Helper.switchCamera(videoTracks.first);
+    try {
+      final isFront = await Helper.switchCamera(videoTracks.first);
+      _isFrontCamera = isFront;
+      _safeNotify();
+    } catch (_) {}
   }
 
   Future<void> toggleSpeaker() async {

@@ -32,6 +32,8 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
   late final List<Map<String, dynamic>> _servers;
   late final String _me;
   Timer? _timer;
+  Timer? _callTimer;
+  int _elapsedSeconds = 0;
   bool _closed = false;
   bool _ready = false;
   bool _inRoom = false;
@@ -71,7 +73,20 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
   }
 
   void _refresh() {
-    if (mounted && !_closed) setState(() {});
+    if (!mounted || _closed) return;
+    if (_callTimer == null && _links.values.any((e) => e.connected)) {
+      _callTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || _closed) return;
+        setState(() => _elapsedSeconds++);
+      });
+    }
+    setState(() {});
+  }
+
+  String _formatDuration(int totalSeconds) {
+    final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
   }
 
   void _onSignal(SignalMessage msg) {
@@ -113,6 +128,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
     if (_closed || !mounted) return;
     _closed = true;
     _timer?.cancel();
+    _callTimer?.cancel();
     if (notify) {
       widget.service.sendGroup(
         SignalMessage(type: SignalType.groupLeave, groupId: widget.groupId),
@@ -129,6 +145,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
   void dispose() {
     _closed = true;
     _timer?.cancel();
+    _callTimer?.cancel();
     _subscription.cancel();
     _media.removeListener(_refresh);
     unawaited(_release());
@@ -160,7 +177,7 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
                   RTCVideoView(
                     renderer,
                     key: ObjectKey(renderer),
-                    mirror: me,
+                    mirror: me && _media.isFrontCamera,
                     objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
                   )
                 else
@@ -252,9 +269,11 @@ class _GroupCallScreenState extends State<GroupCallScreen> {
         me: true,
       ),
     ];
+    final durationSuffix =
+        _callTimer != null ? '  ·  ${_formatDuration(_elapsedSeconds)}' : '';
     final subtitle = !_inRoom
         ? 'Đang chuẩn bị…'
-        : '${_links.length + 1} đã tham gia  ·  ${_links.values.where((e) => e.connected).length}/${_links.length} kết nối';
+        : '${_links.length + 1} đã tham gia  ·  ${_links.values.where((e) => e.connected).length}/${_links.length} kết nối$durationSuffix';
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {

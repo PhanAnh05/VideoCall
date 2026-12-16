@@ -77,4 +77,42 @@ class InternetModeTest {
         Files.writeString(file, "{");
         assertTrue(mapper.writeValueAsString(controller.ice().getBody()).contains("stun:"));
     }
+
+    @Test
+    void healthzIsExemptFromAccessCodeFilter() throws Exception {
+        var filter = new AccessCodeFilter(CODE, true);
+        var request = new MockHttpServletRequest("GET", "/healthz");
+        var response = new MockHttpServletResponse();
+        var chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        assertEquals(200, response.getStatus());
+        assertSame(request, chain.getRequest());
+    }
+
+    @Test
+    void staticTurnWorksInPublicModeWithoutLeakingWhenBlank() throws Exception {
+        var mapper = new ObjectMapper();
+        var blankTurn = new IceController(mapper, "", "", "", "", "turn:relay.example.com:3478", "", "");
+        var blankJson = mapper.writeValueAsString(blankTurn.ice().getBody());
+        assertTrue(blankJson.contains("stun:"));
+        assertFalse(blankJson.contains("credential"));
+        assertFalse(blankJson.contains("relay.example.com"));
+
+        var configured = new IceController(
+                mapper,
+                "",
+                "",
+                "",
+                "",
+                " turn:relay.example.com:3478 , turns:relay.example.com:443?transport=tcp ",
+                "demoUser",
+                "demoPass");
+        var servers = mapper.valueToTree(configured.ice().getBody()).path("iceServers");
+        assertEquals(2, servers.size());
+        assertEquals("demoUser", servers.get(1).path("username").asText());
+        assertEquals("demoPass", servers.get(1).path("credential").asText());
+        assertEquals(
+                List.of("turn:relay.example.com:3478", "turns:relay.example.com:443?transport=tcp"),
+                mapper.convertValue(servers.get(1).path("urls"), List.class));
+    }
 }

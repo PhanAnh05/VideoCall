@@ -55,6 +55,15 @@ Chạy lệnh tương ứng **từ thư mục gốc của kho**. Giữ máy ch�
 
 > **Giữ kín thông tin phiên.** Chỉ gửi địa chỉ và mã cho người được mời. Không đưa thư mục `.run/`, tệp cấu hình TURN hay nhật ký phiên lên GitHub. Chỉ dùng chế độ LAN không có mã trên mạng tin cậy.
 
+### Triển khai máy chủ online miễn phí (Render.com) cho buổi thuyết trình
+
+Kho mã nguồn đã kèm sẵn [Dockerfile](Dockerfile) và [render.yaml](render.yaml) để đưa máy chủ Java Spring Boot lên Render (gói Free, không cần thẻ) và gọi video từ xa mà không phải bật máy chủ trên laptop:
+
+1. Đăng nhập [Render](https://dashboard.render.com/), chọn **New +** → **Blueprint**, chọn repository `PhanAnh05/VideoCall` và nhấn **Apply**.
+2. Sau khi deploy xong, Render cấp một địa chỉ HTTPS cố định (ví dụ `https://videocall-server.onrender.com`). Cấu hình mặc định mở công khai (`VIDEO_CALL_CODE=""`), nên mọi người chỉ cần nhập địa chỉ HTTPS đó, đặt tên hiển thị và **để trống ô Mã truy cập** để gọi 1–1 hoặc gọi nhóm ngay.
+3. **Mẹo trước giờ thuyết trình:** Gói miễn phí của Render sẽ ngủ sau 15 phút không có truy cập; hãy mở `https://<ten-dich-vu>.onrender.com/healthz` trên trình duyệt khoảng 1 phút trước khi trình bày để đánh thức máy chủ (hoặc chờ 30–50 giây ở lần kết nối đầu tiên trong app).
+4. **Cấu hình TURN tùy chọn (nếu Wi-Fi trường hoặc 4G chặn kết nối P2P trực tiếp):** Trong mục **Environment** của service trên Render, điền thêm `TURN_URLS` (các URL `turn:`/`turns:` cách nhau bởi dấu phẩy), `TURN_USERNAME` và `TURN_CREDENTIAL` (ví dụ từ dịch vụ TURN miễn phí như Metered Open Relay). App sẽ tự động lấy cấu hình ICE từ `/api/ice`.
+
 ### 3. Chạy ứng dụng Android
 
 Mở cửa sổ PowerShell thứ hai tại thư mục gốc. Khởi động máy ảo hoặc kết nối điện thoại đã bật gỡ lỗi USB.

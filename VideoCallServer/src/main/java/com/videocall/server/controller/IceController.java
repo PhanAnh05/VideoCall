@@ -2,6 +2,7 @@ package com.videocall.server.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -37,17 +38,35 @@ public class IceController {
     private final ObjectMapper mapper;
     private final String keyId;
     private final String token;
+    private final List<String> staticTurnUrls;
+    private final String staticTurnUsername;
+    private final String staticTurnCredential;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 
+    public IceController(ObjectMapper mapper,
+                         String code,
+                         String keyId,
+                         String token,
+                         String freePath) {
+        this(mapper, code, keyId, token, freePath, "", "", "");
+    }
+
+    @Autowired
     public IceController(ObjectMapper mapper,
                          @Value("${VIDEO_CALL_CODE:}") String code,
                          @Value("${TURN_KEY_ID:}") String keyId,
                          @Value("${TURN_KEY_API_TOKEN:}") String token,
-                         @Value("${VIDEO_CALL_FREE_TURN_FILE:}") String freePath) {
+                         @Value("${VIDEO_CALL_FREE_TURN_FILE:}") String freePath,
+                         @Value("${TURN_URLS:}") String turnUrls,
+                         @Value("${TURN_USERNAME:}") String turnUsername,
+                         @Value("${TURN_CREDENTIAL:}") String turnCredential) {
         this.mapper = mapper;
         this.keyId = keyId;
         this.token = token;
         this.freeFile = freePath.isBlank() ? null : Path.of(freePath);
+        this.staticTurnUrls = parseTurnUrls(turnUrls);
+        this.staticTurnUsername = turnUsername == null ? "" : turnUsername.trim();
+        this.staticTurnCredential = turnCredential == null ? "" : turnCredential.trim();
         if (freeFile != null && (code.isBlank() || !keyId.isBlank() || !token.isBlank())) {
             throw new IllegalArgumentException("Free TURN requires access protection and a single provider.");
         }
@@ -55,6 +74,20 @@ public class IceController {
                 (code.isBlank() || !keyId.matches("[a-zA-Z0-9_-]+") || token.isBlank())) {
             throw new IllegalArgumentException("TURN cần đủ VIDEO_CALL_CODE, TURN_KEY_ID và TURN_KEY_API_TOKEN.");
         }
+    }
+
+    private static List<String> parseTurnUrls(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<String> urls = new ArrayList<>();
+        for (String part : raw.split(",")) {
+            String trimmed = part.trim();
+            if ((trimmed.startsWith("turn:") || trimmed.startsWith("turns:")) && !urls.contains(trimmed)) {
+                urls.add(trimmed);
+            }
+        }
+        return List.copyOf(urls);
     }
 
     // Prefer a relay on the same address family as the peer's IPv4 STUN path.
@@ -81,16 +114,27 @@ public class IceController {
     private List<Map<String, Object>> freeServers() {
         List<Map<String, Object>> servers = new ArrayList<>();
         servers.add(Map.of("urls", STUN));
-        if (freeFile == null || !Files.isRegularFile(freeFile)) return servers;
+        appendFreeFileTurn(servers);
+        if (!staticTurnUrls.isEmpty() && !staticTurnUsername.isBlank() && !staticTurnCredential.isBlank()) {
+            servers.add(Map.of(
+                    "urls", staticTurnUrls,
+                    "username", staticTurnUsername,
+                    "credential", staticTurnCredential));
+        }
+        return servers;
+    }
+
+    private void appendFreeFileTurn(List<Map<String, Object>> servers) {
+        if (freeFile == null || !Files.isRegularFile(freeFile)) return;
         try {
-            if (Files.size(freeFile) > 16384) return servers;
+            if (Files.size(freeFile) > 16384) return;
             JsonNode config = mapper.readTree(Files.readAllBytes(freeFile));
             String username = config.path("username").asText("");
             String credential = config.path("credential").asText("");
             var match = FREE_USER.matcher(username);
             if (!match.matches() || credential.isBlank()
                     || Long.parseLong(match.group(1)) <= Instant.now().getEpochSecond() + 30) {
-                return servers;
+                return;
             }
             List<String> urls = new ArrayList<>();
             for (JsonNode url : config.path("urls")) {
@@ -105,7 +149,6 @@ public class IceController {
         } catch (IOException ignored) {
             // Keep direct calls available during a file replacement. Never log the file.
         }
-        return servers;
     }
 
     @GetMapping("/api/ice")

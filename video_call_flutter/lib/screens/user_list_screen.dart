@@ -30,6 +30,7 @@ class _UserListScreenState extends State<UserListScreen> {
   bool _preparing = false;
   final Set<String> _selected = {};
   String? _invite;
+  String? _incomingPeer;
 
   @override
   void initState() {
@@ -45,8 +46,11 @@ class _UserListScreenState extends State<UserListScreen> {
     );
     _subs.add(
       widget.signalingService.callEndedStream.listen((event) {
-        if (_incomingDialogVisible && _invite == null && mounted) {
-          Navigator.of(context, rootNavigator: true).pop();
+        if (event.from == _incomingPeer) {
+          _incomingPeer = null;
+          if (_incomingDialogVisible && _invite == null && mounted) {
+            Navigator.of(context, rootNavigator: true).pop();
+          }
         }
         if (!_inCallScreen && event.reason.isNotEmpty && mounted) {
           ScaffoldMessenger.of(context)
@@ -212,6 +216,7 @@ class _UserListScreenState extends State<UserListScreen> {
       widget.signalingService.sendCallReject(fromUser, 'Người nhận đang bận.');
       return;
     }
+    _incomingPeer = fromUser;
     _incomingDialogVisible = true;
 
     final accepted = await showDialog<bool>(
@@ -238,10 +243,22 @@ class _UserListScreenState extends State<UserListScreen> {
 
     _incomingDialogVisible = false;
     if (!mounted) return;
+    if (_incomingPeer != fromUser) {
+      _incomingPeer = null;
+      return;
+    }
 
     if (accepted == true) {
-      if (await _ensureCameraAndMicPermissions()) {
-        if (!mounted) return;
+      _preparing = true;
+      bool allowed = false;
+      try {
+        allowed = await _ensureCameraAndMicPermissions();
+        if (!mounted || _incomingPeer != fromUser) return;
+      } finally {
+        _preparing = false;
+        _incomingPeer = null;
+      }
+      if (allowed) {
         await _openVideoCallScreen(peerName: fromUser, isCaller: false);
       } else {
         widget.signalingService.sendCallReject(
@@ -249,11 +266,14 @@ class _UserListScreenState extends State<UserListScreen> {
           'Người nhận chưa cấp quyền Camera/Micro.',
         );
       }
-    } else if (accepted == false) {
-      widget.signalingService.sendCallReject(
-        fromUser,
-        'Người nhận đã từ chối cuộc gọi.',
-      );
+    } else {
+      _incomingPeer = null;
+      if (accepted == false) {
+        widget.signalingService.sendCallReject(
+          fromUser,
+          'Người nhận đã từ chối cuộc gọi.',
+        );
+      }
     }
   }
 

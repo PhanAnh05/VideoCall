@@ -31,6 +31,10 @@ public class AccessCodeFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws IOException, ServletException {
+        if ("GET".equalsIgnoreCase(request.getMethod()) && "/healthz".equals(request.getRequestURI())) {
+            chain.doFilter(request, response);
+            return;
+        }
         if (expected != null) {
             response.setHeader("Cache-Control", "no-store");
             String auth = request.getHeader("Authorization");

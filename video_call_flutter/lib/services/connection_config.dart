@@ -62,10 +62,13 @@ class ConnectionConfig {
 
   // Lấy thông tin TURN mới cho mỗi cuộc gọi. Không lưu mã hoặc thông tin TURN.
   Future<List<Map<String, dynamic>>> iceServers() async {
-    if (_code.isEmpty) return defaultIceServers;
+    if (socket.scheme != 'wss') return defaultIceServers;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
       return await _requestIce(client).timeout(const Duration(seconds: 10));
+    } catch (_) {
+      if (_code.isEmpty) return defaultIceServers;
+      rethrow;
     } finally {
       client.close(force: true);
     }

@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -51,6 +52,11 @@ public class SignalingWebSocketHandler extends TextWebSocketHandler {
             error.setMessage("Định dạng bản tin JSON không hợp lệ.");
             userSessionService.sendMessage(session, error);
         }
+    }
+
+    @Override
+    protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+        callSignalingService.touchSession(session);
     }
 
     @Override

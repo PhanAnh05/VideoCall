@@ -8,6 +8,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.socket.WebSocketSession;
 
+import java.time.Duration;
+import java.time.Instant;
+
 /**
  * Điều phối cuộc gọi 1-1 và nhóm, kiểm tra trạng thái bận trong cùng một khóa.
  * đăng nhập danh sách online, gửi lời mời gọi, chấp nhận/từ chối và chuyển tiếp SDP/ICE.
@@ -16,6 +19,8 @@ import org.springframework.web.socket.WebSocketSession;
 public class CallSignalingService {
 
     private static final Logger log = LoggerFactory.getLogger(CallSignalingService.class);
+    private static final Duration STALE_TIMEOUT = Duration.ofSeconds(35);
+    private static final Duration REJOIN_STALE_TIMEOUT = Duration.ofSeconds(25);
 
     private final UserSessionService userSessionService;
     private final GroupRooms groups;
@@ -30,7 +35,38 @@ public class CallSignalingService {
         groups.expire(java.time.Instant.now());
     }
 
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 15000)
+    public synchronized void pruneStaleSessions() {
+        pruneStaleSessions(Instant.now());
+    }
+
+    public synchronized void pruneStaleSessions(Instant now) {
+        Instant cutoff = now.minus(STALE_TIMEOUT);
+        for (UserSession user : userSessionService.getAllSessions()) {
+            WebSocketSession session = user.getSession();
+            if (!session.isOpen()
+                    || user.getLastSeenAt().isBefore(cutoff)
+                    || !userSessionService.sendPing(session)) {
+                log.info("Xoa phien treo cua nguoi dung '{}' (sessionId={})",
+                        user.getUsername(), session.getId());
+                handleDisconnect(session);
+                userSessionService.closeQuietly(session);
+            }
+        }
+    }
+
+    public synchronized void touchSession(WebSocketSession session) {
+        if (session == null) {
+            return;
+        }
+        UserSession user = userSessionService.getBySessionId(session.getId());
+        if (user != null) {
+            user.touch();
+        }
+    }
+
     public synchronized void handleMessage(WebSocketSession session, SignalMessage message) {
+        touchSession(session);
         if (message == null || message.getType() == null) {
             sendError(session, "Bản tin không hợp lệ hoặc thiếu trường type.");
             return;
@@ -101,6 +137,20 @@ public class CallSignalingService {
         if (cleanName.isEmpty() || cleanName.length() > 48 || cleanName.chars().anyMatch(Character::isISOControl)) {
             sendError(session, "Tên người dùng phải có từ 1 đến 48 ký tự hợp lệ.");
             return;
+        }
+
+        UserSession existing = userSessionService.getByUsername(cleanName);
+        if (existing != null && !existing.getSession().getId().equals(session.getId())) {
+            WebSocketSession oldSession = existing.getSession();
+            boolean stale = !oldSession.isOpen()
+                    || existing.getLastSeenAt().isBefore(Instant.now().minus(REJOIN_STALE_TIMEOUT))
+                    || !userSessionService.sendPing(oldSession);
+            if (stale) {
+                log.info("Thu hoi ten '{}' tu phien cu da ngat/treo (sessionId={})",
+                        cleanName, oldSession.getId());
+                handleDisconnect(oldSession);
+                userSessionService.closeQuietly(oldSession);
+            }
         }
 
         boolean registered = userSessionService.registerUser(cleanName, session);

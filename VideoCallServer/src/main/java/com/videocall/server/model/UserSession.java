@@ -12,6 +12,7 @@ public class UserSession {
     private final String username;
     private final WebSocketSession session;
     private final Instant connectedAt;
+    private volatile Instant lastSeenAt;
     private volatile String activePeer;
     private volatile boolean groupCapable;
     public boolean isGroupCapable() { return groupCapable; }
@@ -21,6 +22,7 @@ public class UserSession {
         this.username = username;
         this.session = session;
         this.connectedAt = Instant.now();
+        this.lastSeenAt = this.connectedAt;
     }
 
     public String getUsername() {
@@ -33,6 +35,18 @@ public class UserSession {
 
     public Instant getConnectedAt() {
         return connectedAt;
+    }
+
+    public Instant getLastSeenAt() {
+        return lastSeenAt;
+    }
+
+    public void touch() {
+        this.lastSeenAt = Instant.now();
+    }
+
+    public void setLastSeenAt(Instant lastSeenAt) {
+        this.lastSeenAt = lastSeenAt;
     }
 
     public String getActivePeer() {

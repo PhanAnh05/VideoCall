@@ -7,6 +7,7 @@ import com.videocall.server.model.UserSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -102,6 +103,41 @@ public class UserSessionService {
 
     public int getOnlineCount() {
         return usersByName.size();
+    }
+
+    public List<UserSession> getAllSessions() {
+        return new ArrayList<>(usersByName.values());
+    }
+
+    public boolean sendPing(WebSocketSession session) {
+        if (session == null || !session.isOpen()) {
+            return false;
+        }
+        try {
+            synchronized (session) {
+                if (!session.isOpen()) {
+                    return false;
+                }
+                session.sendMessage(new PingMessage());
+            }
+            return true;
+        } catch (IOException ex) {
+            return false;
+        }
+    }
+
+    public void closeQuietly(WebSocketSession session) {
+        if (session == null || !session.isOpen()) {
+            return;
+        }
+        try {
+            synchronized (session) {
+                if (session.isOpen()) {
+                    session.close();
+                }
+            }
+        } catch (IOException ignored) {
+        }
     }
 
     /**

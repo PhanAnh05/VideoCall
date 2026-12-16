@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.security.Principal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -159,6 +160,54 @@ class CallSignalingServiceTest {
         assertEquals(SignalType.ONLINE_USERS, aliceMessages.get(1).getType());
         assertEquals(List.of("Alice"), aliceMessages.get(1).getUsers());
         assertNull(userSessionService.getByUsername("Alice").getActivePeer());
+    }
+
+    @Test
+    void pruneStaleSessionsRemovesUnresponsiveSession() {
+        List<SignalMessage> aliceMessages = new ArrayList<>();
+        List<SignalMessage> bobMessages = new ArrayList<>();
+        WebSocketSession aliceSession = new FakeWebSocketSession("s1", aliceMessages, objectMapper);
+        WebSocketSession bobSession = new FakeWebSocketSession("s2", bobMessages, objectMapper);
+
+        joinUser(aliceSession, "Alice");
+        joinUser(bobSession, "Bob");
+
+        SignalMessage req = new SignalMessage(SignalType.CALL_REQUEST);
+        req.setTo("Bob");
+        callSignalingService.handleMessage(aliceSession, req);
+
+        userSessionService.getByUsername("Bob").setLastSeenAt(Instant.now().minusSeconds(40));
+        aliceMessages.clear();
+
+        callSignalingService.pruneStaleSessions(Instant.now());
+
+        assertNull(userSessionService.getByUsername("Bob"));
+        assertFalse(bobSession.isOpen());
+        assertEquals(List.of("Alice"), userSessionService.getOnlineUsernames());
+        assertEquals(2, aliceMessages.size());
+        assertEquals(SignalType.END_CALL, aliceMessages.get(0).getType());
+        assertEquals("Bob", aliceMessages.get(0).getFrom());
+        assertEquals(SignalType.ONLINE_USERS, aliceMessages.get(1).getType());
+        assertEquals(List.of("Alice"), aliceMessages.get(1).getUsers());
+    }
+
+    @Test
+    void rejoinEvictsClosedOrStaleSessionWithSameUsername() {
+        List<SignalMessage> firstMessages = new ArrayList<>();
+        List<SignalMessage> secondMessages = new ArrayList<>();
+        WebSocketSession s1 = new FakeWebSocketSession("s1", firstMessages, objectMapper);
+        WebSocketSession s2 = new FakeWebSocketSession("s2", secondMessages, objectMapper);
+
+        joinUser(s1, "Alice");
+        userSessionService.getByUsername("Alice").setLastSeenAt(Instant.now().minusSeconds(30));
+
+        joinUser(s2, "Alice");
+
+        assertFalse(s1.isOpen());
+        assertEquals(1, userSessionService.getOnlineCount());
+        assertSame(s2, userSessionService.getByUsername("Alice").getSession());
+        assertEquals(SignalType.JOIN_OK, secondMessages.get(0).getType());
+        assertEquals("Alice", secondMessages.get(0).getFrom());
     }
 
     private void joinUser(WebSocketSession session, String username) {

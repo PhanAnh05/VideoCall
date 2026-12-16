@@ -36,6 +36,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
         ServletServerContainerFactoryBean container = new ServletServerContainerFactoryBean();
         container.setMaxTextMessageBufferSize(65536);
         container.setMaxBinaryMessageBufferSize(65536);
+        container.setMaxSessionIdleTimeout(45_000L);
         return container;
     }
 }

@@ -42,8 +42,8 @@ Kho mã nguồn đã cấu hình sẵn [Dockerfile](Dockerfile) và [render.yaml
    - **Runtime:** `Docker`
    - **Instance Type:** `Free`
    - **Health Check Path:** `/healthz`
-4. Sau khi deploy xong, Render cấp một URL HTTPS cố định (ví dụ `https://videocall-server.onrender.com`). Mặc định `VIDEO_CALL_CODE` để trống (mở công khai), nên các thành viên chỉ cần nhập địa chỉ HTTPS đó, đặt tên hiển thị và **để trống ô Mã truy cập** để gọi 1–1 hoặc gọi nhóm ngay.
-5. **Mẹo trước giờ thuyết trình:** Gói miễn phí của Render tự ngủ sau 15 phút không có truy cập; hãy mở `https://<ten-service>.onrender.com/healthz` trước khoảng 1 phút cho đến khi hiện `{"status":"UP"}` để đánh thức server.
+4. Sau khi deploy xong, Render cấp một URL HTTPS cố định (hiện đang chạy tại `https://videocall-jid4.onrender.com` và đã đặt sẵn làm địa chỉ mặc định trong app). Mặc định `VIDEO_CALL_CODE` để trống (mở công khai), nên các thành viên chỉ cần mở app, đặt tên hiển thị và **để trống ô Mã truy cập** để gọi 1–1 hoặc gọi nhóm ngay.
+5. **Mẹo trước giờ thuyết trình:** Gói miễn phí của Render tự ngủ sau 15 phút không có truy cập; hãy mở `https://videocall-jid4.onrender.com/healthz` trước khoảng 1 phút cho đến khi hiện `{"status":"UP"}` để đánh thức server.
 6. **Cấu hình TURN tùy chọn (nếu Wi-Fi trường hoặc 4G chặn WebRTC P2P trực tiếp):** Trong mục **Environment** của service trên Render, thêm `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`. Ứng dụng sẽ tự động lấy cấu hình ICE từ `/api/ice`.
 
 ## Chạy cục bộ (LAN) & Build APK Android

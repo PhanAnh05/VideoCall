@@ -17,7 +17,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   static const _prefUsername = 'username';
   static const _prefServer = 'server_address';
-  static const _defaultServer = '10.0.2.2:8080';
+  static const _defaultServer = 'https://videocall-jid4.onrender.com';
 
   final _usernameController = TextEditingController();
   final _codeController = TextEditingController();
@@ -175,7 +175,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
                               labelText: 'Địa chỉ máy chủ',
-                              hintText: 'https://…trycloudflare.com',
+                              hintText: 'https://videocall-jid4.onrender.com',
                               border: OutlineInputBorder(),
                               prefixIcon: Icon(Icons.dns_outlined),
                             ),

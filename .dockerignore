@@ -2,10 +2,7 @@
 .run
 video_call_flutter
 docs
-tools
 ThuyetTrinh
 *.md
-*.docx
 *.bat
-*.ps1
 VideoCallServer/target

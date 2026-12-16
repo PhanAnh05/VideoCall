@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VideoCallServer - Bảng Trạng Thái Java Signaling</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+        body {
+            margin: 0;
+            background: #0f172a;
+            color: #e2e8f0;
+            display: flex;
+            justify-content: center;
+            padding: 32px 16px;
+        }
+        .card {
+            width: 100%;
+            max-width: 720px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 28px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+        }
+        h1 { margin: 0 0 8px 0; font-size: 24px; color: #ffffff; }
+        .subtitle { color: #94a3b8; margin-bottom: 24px; font-size: 14px; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+        .stat {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 16px;
+        }
+        .stat-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+        .stat-value { font-size: 20px; font-weight: 700; margin-top: 6px; color: #38bdf8; }
+        .badge-up { color: #22c55e; }
+        h2 { font-size: 16px; margin: 0 0 12px 0; color: #f8fafc; }
+        ul { list-style: none; padding: 0; margin: 0; }
+        li {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #22c55e;
+            display: inline-block;
+        }
+        .empty { color: #64748b; font-style: italic; }
+        code { background: #0f172a; padding: 3px 8px; border-radius: 6px; color: #7dd3fc; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>VideoCallServer (Java Spring Boot)</h1>
+    <div class="subtitle">
+        Máy chủ điều phối tín hiệu WebSocket Signaling cho ứng dụng gọi Video Android (100% Java)
+    </div>
+
+    <div class="grid">
+        <div class="stat">
+            <div class="stat-label">Trạng thái máy chủ</div>
+            <div id="statusText" class="stat-value badge-up">Đang tải...</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">Thiết bị đang trực tuyến</div>
+            <div id="onlineCount" class="stat-value">0</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">WebSocket Endpoint</div>
+            <div id="wsEndpoint" class="stat-value" style="font-size: 15px;">/ws/signaling</div>
+        </div>
+    </div>
+
+    <h2>Danh sách thiết bị trực tuyến (tự động cập nhật mỗi 2 giây)</h2>
+    <ul id="userList">
+        <li class="empty">Chưa có thiết bị nào kết nối...</li>
+    </ul>
+
+    <div style="margin-top: 20px; font-size: 13px; color: #94a3b8;">
+        Kết nối từ app Android cùng mạng Wi-Fi bằng địa chỉ IP LAN của máy tính này, cổng <code>8080</code>.
+    </div>
+</div>
+
+<script>
+    async function refreshDashboard() {
+        try {
+            const [statusRes, usersRes] = await Promise.all([
+                fetch('/api/status'),
+                fetch('/api/users')
+            ]);
+            const statusData = await statusRes.json();
+            const usersData = await usersRes.json();
+
+            document.getElementById('statusText').textContent = statusData.status === 'UP' ? 'ĐANG HOẠT ĐỘNG' : statusData.status;
+            document.getElementById('onlineCount').textContent = usersData.count;
+            document.getElementById('wsEndpoint').textContent = statusData.websocketEndpoint;
+
+            const listEl = document.getElementById('userList');
+            listEl.innerHTML = '';
+            if (!usersData.users || usersData.users.length === 0) {
+                const li = document.createElement('li');
+                li.className = 'empty';
+                li.textContent = 'Chưa có thiết bị nào kết nối...';
+                listEl.appendChild(li);
+            } else {
+                usersData.users.forEach(user => {
+                    const li = document.createElement('li');
+                    const dot = document.createElement('span');
+                    dot.className = 'dot';
+                    const name = document.createElement('span');
+                    name.textContent = user;
+                    li.appendChild(dot);
+                    li.appendChild(name);
+                    listEl.appendChild(li);
+                });
+            }
+        } catch (err) {
+            document.getElementById('statusText').textContent = 'MẤT KẾT NỐI';
+        }
+    }
+
+    refreshDashboard();
+    setInterval(refreshDashboard, 2000);
+</script>
+</body>
+</html>

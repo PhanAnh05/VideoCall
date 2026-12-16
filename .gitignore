@@ -1,0 +1,13 @@
+.run/
+VideoCallServer/target/
+video_call_flutter/.dart_tool/
+video_call_flutter/.flutter-plugins-dependencies
+video_call_flutter/build/
+
+*.apk
+*.log
+__pycache__/
+.kotlin/
+.env
+*.jks
+*.keystore
